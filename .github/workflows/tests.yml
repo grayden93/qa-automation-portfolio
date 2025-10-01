@@ -1,0 +1,96 @@
+name: E2E & API Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+# Cancel in-progress runs on the same branch/PR (keeps the queue clean)
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cypress:
+    name: Cypress (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox] # add 'electron' if you want it too
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci || npm i
+
+      # Optional: show Cypress version + info for easier troubleshooting
+      - name: Cypress info
+        run: npx cypress --version && npx cypress info || true
+
+      - name: Run Cypress tests
+        uses: cypress-io/github-action@v6
+        with:
+          browser: ${{ matrix.browser }}
+          headless: true
+          # If your project uses TS config etc., the action auto-detects cypress config.
+          # You can pin spec(s) like:
+          # spec: |
+          #   cypress/e2e/ui/**/*.spec.ts
+          #   cypress/e2e/api/**/*.spec.ts
+        env:
+          # Example envs; add/remove as needed
+          CYPRESS_baseUrl: https://the-internet.herokuapp.com
+
+      - name: Upload Videos & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-artifacts-${{ matrix.browser }}
+          path: |
+            cypressTests/videos
+            cypressTests/screenshots
+          if-no-files-found: ignore
+
+  # Optional: a lightweight job that only exercises the API tests (fast feedback)
+  api-only:
+    name: API Tests (ReqRes)
+    runs-on: ubuntu-latest
+    needs: cypress # set to [] to run in parallel with the matrix job
+    if: always() # change to success() if you want to skip when matrix fails
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci || npm i
+
+      - name: Run API spec only
+        run: npx cypress run --browser chrome --headless --spec "cypressTests/e2e/api/**/*.spec.ts"
+
+      - name: Upload API run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-only-artifacts
+          path: |
+            cypressTests/videos
+            cypressTests/screenshots
+          if-no-files-found: ignore

@@ -1,0 +1,16 @@
+{
+  "name": "qa-automation-portfolio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Public QA automation portfolio with Cypress UI + API tests and CI.",
+  "scripts": {
+    "test": "cypress run",
+    "test:headed": "cypress run --headed --browser=chrome",
+    "cy:open": "cypress open",
+    "lint": "echo \"(optional) add eslint later\""
+  },
+  "devDependencies": {
+    "cypress": "^13.13.0",
+    "typescript": "^5.9.3"
+  }
+}
